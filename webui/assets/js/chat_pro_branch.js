@@ -43,7 +43,7 @@ chatPart({
         this._signature = signature;
 
         try {
-            const state = await simpleApiFetch("/api/ext/chat-pro/state");
+            const state = await simpleApiFetch(`/api/ext/${CP_MODULE}/state`);
             if (!state) { return; }
 
             this.chatId = state.chat_id || chat.selectedChat;
@@ -124,7 +124,7 @@ chatPart({
             const beforeTotal = chat.totalTurns;
             const beforeStart = chat.turnStart;
 
-            await simpleApiPost("/api/ext/chat-pro/switch", { node: nodeId });
+            await simpleApiPost(`/api/ext/${CP_MODULE}/switch`, { node: nodeId });
 
             // the route broadcasts "sync" BEFORE it answers, so core's sync handler
             // is already running resyncWindow() by the time this resumes. that
@@ -184,7 +184,7 @@ chatPart({
 
         this.busy = true;
         try {
-            await simpleApiPost("/api/ext/chat-pro/branch", {
+            await simpleApiPost(`/api/ext/${CP_MODULE}/branch`, {
                 mode: "regenerate",
                 index: turn.first_message_index
             });
@@ -237,7 +237,7 @@ chatPart({
 
         this.busy = true;
         try {
-            await simpleApiPost("/api/ext/chat-pro/branch", {
+            await simpleApiPost(`/api/ext/${CP_MODULE}/branch`, {
                 mode: "edit",
                 index: pending.index,
                 content: content,
@@ -278,7 +278,7 @@ chatPart({
         this.busy = true;
         this.confirming = null;
         try {
-            await simpleApiPost("/api/ext/chat-pro/prune", { node: node.id });
+            await simpleApiPost(`/api/ext/${CP_MODULE}/prune`, { node: node.id });
             // the route changes the tree without broadcasting sync, so the panel
             // is stale until it re-reads the state itself
             this._signature = null;
@@ -344,7 +344,7 @@ chatPart({
 
         const chat = Alpine.store("chat");
         try {
-            const result = await simpleApiPost("/api/ext/chat-pro/fork", { index: pending.index });
+            const result = await simpleApiPost(`/api/ext/${CP_MODULE}/fork`, { index: pending.index });
             if (!result || !result.id) { return; }
 
             // the backend broadcasts chat_switched as well: if that already

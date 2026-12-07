@@ -24,6 +24,17 @@
  *   chat_pro_graph.js    the branch graph window, its rail and hover miniature
  */
 
+/* the module's folder name keys both this file's /ext-assets URL and the
+ * /api/ext route prefix (server.py resolves both through the same module
+ * registry), and that name is not the same in every checkout - chat-pro here,
+ * chat_pro elsewhere. Read it off this file's own script tag instead of
+ * hardcoding it; the literal below is only the fallback. */
+const CP_MODULE = (() => {
+    const tag = [...document.scripts].find(
+        (script) => /\/ext-assets\/[^/]+\/js\/chat_pro\.js/.test(script.src || ""));
+    return (tag && tag.src.match(/\/ext-assets\/([^/]+)\//) || [])[1] || "chat-pro";
+})();
+
 const CHAT_PRO = {};
 
 // every part calls this at parse time; all of them run before alpine:init fires

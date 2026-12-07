@@ -144,6 +144,12 @@ class ChatTree:
     def __init__(self, channel, chat_id):
         self.channel = channel
         self.chat_id = str(chat_id)
+        # the data folder is deliberately the literal "chat-pro", NOT the module's
+        # folder name: that folder is renamed per checkout (chat_pro in one,
+        # chat-pro in another), and the trees must stay in one place or a renamed
+        # checkout would silently lose every existing branch. unlike the template
+        # includes and the /api/ext routes, nothing resolves this path through the
+        # module registry, so a literal is safe here - and is the stable identity.
         self.path = core.get_data_path(os.path.join("chat-pro", "trees", f"{self.chat_id}.json"))
         self.nodes = {}
         self.active = []

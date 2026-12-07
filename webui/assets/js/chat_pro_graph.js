@@ -24,7 +24,7 @@ chatPart({
         await Alpine.nextTick();
 
         try {
-            const data = await simpleApiFetch("/api/ext/chat-pro/graph");
+            const data = await simpleApiFetch(`/api/ext/${CP_MODULE}/graph`);
             this.graphNodes = (data && data.nodes) || [];
             this.graphActive = (data && data.active) || [];
             this.graphStats = (data && data.stats) || { nodes: 0, branches: 0 };
@@ -476,7 +476,7 @@ chatPart({
             box.innerHTML = `<div class="cp-mini-loading">loading…</div>`;
             this._miniPlace(card, box);
             try {
-                data = await simpleApiFetch(`/api/ext/chat-pro/node?id=${encodeURIComponent(id)}`);
+                data = await simpleApiFetch(`/api/ext/${CP_MODULE}/node?id=${encodeURIComponent(id)}`);
             } catch (error) {
                 data = null;
             }
@@ -561,7 +561,7 @@ chatPart({
             const beforeTotal = chat.totalTurns;
             const beforeStart = chat.turnStart;
 
-            await simpleApiPost("/api/ext/chat-pro/switch", { node: nodeId });
+            await simpleApiPost(`/api/ext/${CP_MODULE}/switch`, { node: nodeId });
             this.closeGraph();
 
             // same shape as the branch-row path (chat_pro_branch.js): the route
