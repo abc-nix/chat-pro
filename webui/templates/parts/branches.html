@@ -1,0 +1,113 @@
+{# chat-pro - the branch map of the open chat.
+
+   Only fork points and their alternatives are listed: linear runs of messages
+   collapse to nothing, so a long chat stays a handful of rows and indentation
+   counts *branch levels*, not messages (a 113-message chat with two splits is
+   four rows, not 113).
+
+   a branch row: click switches the chat to that branch; the faint x on off-path
+   branches opens the inline Delete/Cancel bar. a fork row is a label, not an
+   action - it says where the split happens and how many alternatives there are.
+
+   included by the Branches tab of the core left sidebar: core discovers
+   templates/sidebars/branches.html, builds the tab from its filename and pulls
+   the same-named branches.svg as its icon. the body stays a part so the markup
+   has one home and that tab wrapper is nothing but an include. #}
+
+<div class="chat-pro-tree" x-effect="$store.chatPro.refresh(false)">
+    <div class="cpt-header">
+        <span class="cpt-title">Branches</span>
+        <span class="cpt-sub" x-text="$store.chatPro.hasTree
+            ? ($store.chatPro.branchCount + ($store.chatPro.branchCount === 1 ? ' branch' : ' branches'))
+            : 'single line'"></span>
+        {# the map stays compact; the whole tree opens in its own window #}
+        <button type="button" class="cpt-graph" title="Open the branch graph"
+                aria-label="Open the branch graph"
+                :disabled="!$store.chatPro.hasTree || $store.stream.state != 'idle'"
+                @click="$store.chatPro.openGraph()">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="5" r="2"></circle>
+                <circle cx="5" cy="19" r="2"></circle>
+                <circle cx="19" cy="19" r="2"></circle>
+                <path d="M12 7v4"></path>
+                <path d="M12 11v3"></path>
+                <path d="M5 17v-3h14v3"></path>
+            </svg>
+        </button>
+    </div>
+
+    <template x-if="!$store.chatPro.hasTree || $store.chatPro.branchCount === 0">
+        <div class="cpt-empty">
+            <span x-show="!$store.chatPro.hasTree">
+                This chat has no branches yet. Use <strong>&gt;</strong> on a message to start a variant;
+                the map shows up here.
+            </span>
+            <span x-show="$store.chatPro.hasTree">
+                One line so far - branching a message will show up here.
+            </span>
+        </div>
+    </template>
+
+    <template x-if="$store.chatPro.hasTree && $store.chatPro.branchCount > 0">
+        <div class="cpt-list">
+            <template x-for="row in $store.chatPro.branches" :key="row.kind + row.id">
+                <div class="cpt-item">
+
+                    {# where the split happens #}
+                    <template x-if="row.kind === 'fork'">
+                        <div class="cpt-fork" :style="`padding-left: ${8 + row.depth * 14}px`" :title="row.preview">
+                            <span class="cpt-fork-mark" aria-hidden="true">⑂</span>
+                            <span class="cpt-fork-text" x-text="row.preview"></span>
+                            <span class="cpt-fork-count"
+                                  x-text="row.variants + (row.variants === 1 ? ' variant' : ' variants')"></span>
+                        </div>
+                    </template>
+
+                    {# one alternative #}
+                    <template x-if="row.kind === 'branch'">
+                        <button type="button"
+                            class="cpt-node"
+                            :class="{ 'on-path': row.on_path }"
+                            :style="`padding-left: ${10 + row.depth * 14}px`"
+                            :title="row.preview"
+                            :disabled="$store.chatPro.busy || $store.stream.state != 'idle'"
+                            @click="$store.chatPro.goto(row.id)">
+                            <span class="cpt-role" x-text="row.role === 'user' ? 'you' : (row.role || '?')"></span>
+                            <span class="cpt-text" x-text="row.preview"></span>
+                            <span class="cpt-msgs" x-text="row.messages + ' msg' + (row.messages === 1 ? '' : 's')"></span>
+                            {# off-path rows spend the "current" slot on the branch's creation time #}
+                            <span class="cpt-time"
+                                  x-show="!row.on_path && row.time"
+                                  x-text="$store.chatPro._branchTime(row.time)"
+                                  :title="$store.chatPro._branchTime(row.time, true)"></span>
+                            <span class="cpt-now" x-show="row.on_path">current</span>
+                            <span class="cpt-prune"
+                                role="button"
+                                tabindex="0"
+                                :aria-label="`Delete the branch: ${row.preview}`"
+                                title="Delete this branch"
+                                x-show="!row.on_path"
+                                @click.stop="$store.chatPro.askPrune(row)"
+                                @keydown.enter.stop="$store.chatPro.askPrune(row)"
+                                @keydown.space.stop.prevent="$store.chatPro.askPrune(row)">&times;</span>
+                        </button>
+                    </template>
+
+                    {# in-app confirmation: no native dialog #}
+                    <div class="cpt-confirm" x-show="$store.chatPro.confirming === row.id">
+                        <span class="cpt-confirm-text">
+                            Delete this branch and its <span x-text="row.subtree"></span>
+                            message<span x-text="row.subtree === 1 ? '' : 's'"></span> for good?
+                        </span>
+                        <button type="button" class="cpt-danger"
+                            :disabled="$store.chatPro.busy"
+                            @click="$store.chatPro.confirmPrune(row)">Delete</button>
+                        <button type="button" class="cpt-cancel"
+                            @click="$store.chatPro.cancelPrune()">Cancel</button>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </template>
+</div>

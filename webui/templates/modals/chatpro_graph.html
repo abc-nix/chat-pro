@@ -1,0 +1,117 @@
+{# chat-pro - the branch graph, in its own window.
+
+   the dock's branch map is compact on purpose and only lists fork points; a
+   canvas needs every node and room, so it gets a modal instead of a 360px
+   column. opened by the graph button in the Branches header, fed by the
+   `/api/ext/chat-pro/graph` route (light nodes only - no message bodies).
+
+   the canvas is rendered by CHAT_PRO._graphDraw() (assets/js/chat_pro.js):
+   edges in an <svg>, cards as html so line-clamping works, both inside one
+   transformed .cp-graph-stage that pan/zoom move together.
+
+   clicking a card switches the chat to that branch, closes this window and
+   scrolls to the message (CHAT_PRO.graphPick).
+
+   Escape and X both call closeGraph(), so a pending graph never outlives the
+   dialog - same rule as the fork modal. #}
+<template x-if="$store.ui.currentModal === 'chatpro_graph' && $store.chatPro.graphOpen" x-cloak>
+    <div @keydown.escape.window="$store.chatPro.closeGraph()">
+        <div class="modal cp-graph-modal"
+             data-graph-date="{{ (module_config.get('graph_date_style', 'auto') if module_config else 'auto') | e }}">
+
+            <div class="header">
+                <h2>Branch Management</h2>
+                <span class="cp-graph-stats" x-text="($store.chatPro.graphStats.branches || 0) +
+                    ($store.chatPro.graphStats.branches === 1 ? ' branch' : ' branches') + ' · ' +
+                    ($store.chatPro.graphStats.nodes || 0) +
+                    ($store.chatPro.graphStats.nodes === 1 ? ' node' : ' nodes')"></span>
+                <button type="button" class="close" @click="$store.chatPro.closeGraph()" aria-label="Close">&times;</button>
+            </div>
+
+            <div class="cp-graph-body">
+                <div class="cp-graph-legend">
+                    <span class="cp-leg-item"><span class="cp-leg-swatch role-user"></span>You</span>
+                    <span class="cp-leg-item"><span class="cp-leg-swatch role-assistant"></span>Assistant</span>
+                    <span class="cp-leg-item"><span class="cp-leg-line on-path"></span>Current</span>
+                    <span class="cp-leg-item"><span class="cp-leg-line off-path"></span>Off-path</span>
+                </div>
+
+                <div class="cp-graph-viewport" id="cp-graph-viewport">
+                    <div class="cp-graph-stage" id="cp-graph-stage"></div>
+
+                    {# landmark rail: fork points and compression summaries in canvas
+                       order, so a deep tree can be navigated without hunting. clicking a
+                       row moves the camera (graphFocusAt); switching branches stays on
+                       the cards, so a stray click can never rewrite the open path #}
+                    <div class="cp-graph-rail" id="cp-graph-rail" x-cloak
+                         x-show="$store.chatPro.graphRail.branches.length || $store.chatPro.graphRail.compressions.length">
+
+                        <div class="cp-rail-group" x-show="$store.chatPro.graphRail.branches.length">
+                            <button type="button" class="cp-rail-head"
+                                    :aria-expanded="$store.chatPro.graphRailOpen.branches"
+                                    @click="$store.chatPro.toggleRail('branches')">
+                                <span class="cp-rail-mark" aria-hidden="true">⑂</span>
+                                <span class="cp-rail-title">Branches</span>
+                                <span class="cp-rail-count" x-text="$store.chatPro.graphRail.branches.length"></span>
+                                <span class="cp-rail-caret" x-text="$store.chatPro.graphRailOpen.branches ? '▾' : '▸'"></span>
+                            </button>
+                            <div class="cp-rail-list" x-show="$store.chatPro.graphRailOpen.branches">
+                                <template x-for="item in $store.chatPro.graphRail.branches" :key="item.id">
+                                    <button type="button" class="cp-rail-row" :class="{ 'on-path': item.onPath }"
+                                            :title="item.full || item.text"
+                                            @click.stop="$store.chatPro.graphFocusAt(item.id)">
+                                        <span class="cp-rail-label" x-text="item.text"></span>
+                                        <span class="cp-rail-detail"
+                                              x-text="item.variants + (item.variants === 1 ? ' variant' : ' variants') + ' · depth ' + item.depth"></span>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+
+                        <div class="cp-rail-group" x-show="$store.chatPro.graphRail.compressions.length">
+                            <button type="button" class="cp-rail-head"
+                                    :aria-expanded="$store.chatPro.graphRailOpen.compressions"
+                                    @click="$store.chatPro.toggleRail('compressions')">
+                                <span class="cp-rail-mark cp-rail-info" aria-hidden="true"></span>
+                                <span class="cp-rail-title">Compression</span>
+                                <span class="cp-rail-count" x-text="$store.chatPro.graphRail.compressions.length"></span>
+                                <span class="cp-rail-caret" x-text="$store.chatPro.graphRailOpen.compressions ? '▾' : '▸'"></span>
+                            </button>
+                            <div class="cp-rail-list" x-show="$store.chatPro.graphRailOpen.compressions">
+                                <template x-for="item in $store.chatPro.graphRail.compressions" :key="item.id">
+                                    <button type="button" class="cp-rail-row compressed" :class="{ 'on-path': item.onPath }"
+                                            title="Context compression: the handoff summary"
+                                            @click.stop="$store.chatPro.graphFocusAt(item.id)">
+                                        <span class="cp-rail-label" x-text="'Summary · ' + item.time"></span>
+                                        <span class="cp-rail-detail" x-text="'depth ' + item.depth"></span>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="cp-graph-zoom">
+                        <button type="button" title="Zoom in" @click="$store.chatPro.zoomGraph(1.25)">+</button>
+                        <button type="button" title="Zoom out" @click="$store.chatPro.zoomGraph(0.8)">&minus;</button>
+                        <button type="button" class="cp-zoom-fit" title="Fit the whole tree" @click="$store.chatPro.fitGraph()">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 9V4h5"></path><path d="M20 9V4h-5"></path>
+                                <path d="M4 15v5h5"></path><path d="M20 15v5h-5"></path>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="cp-graph-empty" x-show="!$store.chatPro.graphLoading && !$store.chatPro.graphStats.nodes">
+                        This chat has no branches yet.
+                    </div>
+                    <div class="cp-graph-empty" x-show="$store.chatPro.graphLoading">Loading the tree…</div>
+                </div>
+
+                {# hover miniature: filled and positioned by CHAT_PRO._miniShow,
+                   pointer-events off so it can never steal the hover #}
+                <div class="cp-graph-mini" id="cp-graph-mini" aria-hidden="true"></div>
+            </div>
+        </div>
+    </div>
+</template>

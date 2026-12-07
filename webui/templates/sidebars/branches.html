@@ -1,0 +1,9 @@
+{# chat-pro - the Branches tab of the core left sidebar.
+
+   core builds a tab for every .html it finds in sidebars/ (label from the
+   filename, icon from the same-named .svg), so this wrapper is the whole tab;
+   the panel body stays in parts/ so the markup has one home - same shape as
+   chat_nav. Gated by enable_webui_extension, which drops this module's
+   template and asset dirs entirely (ui_extensions.py:_ui_extension_dirs), so
+   there is no separate setting for the tab. #}
+{% include 'chat-pro/parts/branches.html' %}
